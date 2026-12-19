@@ -6,7 +6,7 @@ shows it in the desktop window; other devices open it in their browser.
   - /login, /logout, /desktop-login : logging in (rules are in auth.py)
   - /                               : the main page (templates/index.html + static/app.js)
   - /api/session, /api/share-info   : who is logged in, and the address to share
-  - /api/clipboard                  : shared texts (stored by clipboard_store.py)
+  - /api/board                      : the shared text board (stored by board_store.py)
   - /api/files, /files/...          : shared files (stored by file_store.py)
 Every page and API address except the login pages needs a valid login.
 """
@@ -18,7 +18,7 @@ import segno
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, session, url_for
 
 import auth
-from clipboard_store import ClipboardStore
+from board_store import BoardStore, SaveConflictError
 from device_names import THIS_COMPUTER_NAME, describe_device
 from file_store import FileStore
 from network_addresses import find_local_ip_addresses
@@ -30,14 +30,16 @@ HTTP_BAD_REQUEST = 400
 HTTP_UNAUTHORIZED = 401
 HTTP_FORBIDDEN = 403
 HTTP_NOT_FOUND = 404
+HTTP_CONFLICT = 409
 HTTP_TOO_LARGE = 413
 # Only a program on this computer may use the desktop login.
 THIS_COMPUTER_ADDRESSES = {"127.0.0.1", "::1"}
-# Size of one QR code square in the SVG picture; the page scales the picture anyway.
-QR_CODE_SQUARE_SIZE = 4
+# White border around the QR code, in QR squares. Scanners need some; the page's
+# white box (style.css: .qr-code padding) adds a little more.
+QR_CODE_BORDER_SQUARES = 2
 
 
-def create_app(settings: Settings, clipboard_store: ClipboardStore, file_store: FileStore, desktop_token: str) -> Flask:
+def create_app(settings: Settings, board_store: BoardStore, file_store: FileStore, desktop_token: str) -> Flask:
     app = Flask(__name__)
     app.secret_key = auth.load_or_create_secret_key(DATA_FOLDER / "secret_key.bin")
     app.config["MAX_CONTENT_LENGTH"] = settings.max_upload_size_mb * BYTES_PER_MEGABYTE
@@ -121,7 +123,10 @@ def create_app(settings: Settings, clipboard_store: ClipboardStore, file_store: 
         qr_code_svg = ""
         if share_urls:
             # "m" error correction still scans when the screen has a little glare.
-            qr_code_svg = segno.make(share_urls[0], error="m").svg_inline(scale=QR_CODE_SQUARE_SIZE)
+            # "omitsize" writes a viewBox instead of a fixed size, so the page can scale
+            # the picture to fit its box (a fixed size left it cut off in the corner).
+            qr_code = segno.make(share_urls[0], error="m")
+            qr_code_svg = qr_code.svg_inline(omitsize=True, border=QR_CODE_BORDER_SQUARES)
         return jsonify(
             shareUrls=share_urls,
             qrCodeSvg=qr_code_svg,
@@ -129,34 +134,32 @@ def create_app(settings: Settings, clipboard_store: ClipboardStore, file_store: 
             uploadsFolder=str(settings.uploads_folder),
         )
 
-    # ----- Shared clipboard -----
+    # ----- Shared board -----
 
-    def describe_this_sender() -> str:
+    def describe_this_device() -> str:
         if auth.is_owner(session):
             return THIS_COMPUTER_NAME
         return describe_device(request.headers.get("User-Agent", ""))
 
-    @app.get("/api/clipboard")
+    @app.get("/api/board")
     @api_needs_login
-    def list_clipboard_entries():
-        return jsonify(entries=clipboard_store.list_entries())
+    def get_board():
+        return jsonify(board_store.get_board())
 
-    @app.post("/api/clipboard")
+    @app.put("/api/board")
     @api_needs_login
-    def add_clipboard_entry():
+    def save_board():
         request_body = request.get_json(silent=True) or {}
         try:
-            new_entry = clipboard_store.add_entry(str(request_body.get("text", "")), describe_this_sender())
+            base_version = int(request_body.get("baseVersion", -1))
+            saved_board = board_store.save_text(str(request_body.get("text", "")), base_version, describe_this_device())
+        except SaveConflictError:
+            # The page keeps the user's text and shows what the other device saved.
+            message = "Another device saved the board while you were editing. Your text is kept: press Save again to replace theirs."
+            return jsonify(error=message, board=board_store.get_board()), HTTP_CONFLICT
         except ValueError as error:
             return jsonify(error=str(error)), HTTP_BAD_REQUEST
-        return jsonify(entry=new_entry)
-
-    @app.delete("/api/clipboard/<entry_id>")
-    @api_needs_login
-    def delete_clipboard_entry(entry_id: str):
-        if not clipboard_store.delete_entry(entry_id):
-            return jsonify(error="This text was already deleted."), HTTP_NOT_FOUND
-        return jsonify(ok=True)
+        return jsonify(saved_board)
 
     # ----- Shared files -----
 

@@ -1,4 +1,4 @@
-// The main page's behavior: shows the shared clipboard and files, and sends new ones.
+// The main page's behavior: shows the shared board and files, and saves or sends new ones.
 //
 // templates/index.html loads this file after icons.js (which gives makeIcon).
 // It talks to the API in web_app.py. Other devices may change the lists at any
@@ -17,13 +17,12 @@ const TOAST_VISIBLE_MILLISECONDS = 2600;
 const TOAST_LEAVE_MILLISECONDS = 200;
 const COPIED_ICON_MILLISECONDS = 1500;
 const HTTP_UNAUTHORIZED = 401;
+const HTTP_CONFLICT = 409;
 const MILLISECONDS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 const BYTES_PER_KILOBYTE = 1024;
 const SIZE_UNITS = ["B", "KB", "MB", "GB", "TB"];
 const PERCENT = 100;
-// Device names that are phones or tablets; see device_names.py.
-const MOBILE_DEVICE_NAMES = ["iPhone", "iPad", "Android"];
 
 // File endings for each file type; the type picks the icon and color (style.css: .type-*).
 const FILE_TYPES_BY_EXTENSION = {
@@ -47,11 +46,14 @@ const page = {
   copyShareUrlButton: document.getElementById("copy-share-url-button"),
   openFolderButton: document.getElementById("open-folder-button"),
   openSettingsButton: document.getElementById("open-settings-button"),
-  clipboardInput: document.getElementById("clipboard-input"),
+  boardText: document.getElementById("board-text"),
+  boardStatus: document.getElementById("board-status"),
+  boardNotice: document.getElementById("board-notice"),
+  boardNoticeText: document.getElementById("board-notice-text"),
+  loadTheirVersionButton: document.getElementById("load-their-version-button"),
+  copyBoardButton: document.getElementById("copy-board-button"),
+  saveBoardButton: document.getElementById("save-board-button"),
   pasteButton: document.getElementById("paste-button"),
-  shareTextButton: document.getElementById("share-text-button"),
-  clipboardList: document.getElementById("clipboard-list"),
-  clipboardCount: document.getElementById("clipboard-count"),
   fileInput: document.getElementById("file-input"),
   uploadList: document.getElementById("upload-list"),
   fileList: document.getElementById("file-list"),
@@ -63,12 +65,12 @@ const page = {
 
 let isOwner = false;
 let loginEndsAtMilliseconds = null;
-// What the lists showed last time. Redrawing a list that did not change
+// The board as the server last sent it, and a newer one that arrived while the user was typing.
+let savedBoard = null;
+let newerBoardFromOthers = null;
+// What the file list showed last time. Redrawing a list that did not change
 // would clear the text the user is selecting in it.
-let lastClipboardAnswer = "";
 let lastFilesAnswer = "";
-// Clipboard texts the user opened with "Show more"; they stay open after a redraw.
-const expandedEntryIds = new Set();
 
 // ----- Talking to the server and to the desktop window -----
 
@@ -247,114 +249,129 @@ async function loadShareInfo() {
   page.otherAddresses.textContent = otherUrls.length > 0 ? "Also: " + otherUrls.join("  ·  ") : "";
 }
 
-// ----- Shared clipboard -----
+// ----- Shared board -----
+//
+// The board is one text that every device edits. We remember the last version
+// the server sent ("savedBoard"). The text box "has unsaved changes" when it
+// differs from that. While it has unsaved changes, a newer version from another
+// device does not replace what the user typed; we only show a notice.
 
-function makeSenderMeta(entry) {
-  const meta = document.createElement("span");
-  meta.className = "item-meta";
-  // Older entries saved only the address, not a device name.
-  const senderName = entry.senderName || entry.senderAddress || "Unknown device";
-  const isMobile = MOBILE_DEVICE_NAMES.includes(senderName);
-  meta.append(makeIcon(isMobile ? "phone" : "monitor"), senderName + "  ·  " + formatTime(entry.createdAt));
-  return meta;
+function hasUnsavedChanges() {
+  return savedBoard !== null && page.boardText.value !== savedBoard.text;
 }
 
-function makeClipboardItem(entry) {
-  const item = document.createElement("li");
-  item.className = "clip-item";
-
-  const textBox = document.createElement("pre");
-  textBox.className = "clip-text";
-  textBox.textContent = entry.text;
-
-  const footer = document.createElement("div");
-  footer.className = "clip-footer";
-  const copyButton = makeIconButton("copy", "Copy", () => copyWithFeedback(entry.text, copyButton));
-  footer.append(
-    makeSenderMeta(entry),
-    copyButton,
-    makeIconButton("trash", "Delete", () => deleteClipboardEntry(entry.id), "danger"),
-  );
-  item.append(textBox, footer);
-  return item;
+// Grows the text box with its text, so the whole board is visible without scrolling inside it.
+function fitBoardHeight() {
+  page.boardText.style.height = "auto";
+  page.boardText.style.height = page.boardText.scrollHeight + "px";
 }
 
-// Long texts are cut off; add a "Show more" link to those (needs the item on the page to measure it).
-function addShowMoreLinks() {
-  for (const item of page.clipboardList.querySelectorAll(".clip-item")) {
-    const textBox = item.querySelector(".clip-text");
-    const entryId = item.dataset.entryId;
-    if (textBox.scrollHeight <= textBox.clientHeight && !expandedEntryIds.has(entryId)) continue;
-    item.classList.add("is-long");
-    item.classList.toggle("is-expanded", expandedEntryIds.has(entryId));
-    const toggleLink = document.createElement("button");
-    toggleLink.className = "text-link";
-    toggleLink.textContent = expandedEntryIds.has(entryId) ? "Show less" : "Show more";
-    toggleLink.addEventListener("click", () => {
-      const isNowExpanded = item.classList.toggle("is-expanded");
-      if (isNowExpanded) expandedEntryIds.add(entryId); else expandedEntryIds.delete(entryId);
-      toggleLink.textContent = isNowExpanded ? "Show less" : "Show more";
-    });
-    item.querySelector(".clip-footer").prepend(toggleLink);
+function showBoardStatus() {
+  page.saveBoardButton.disabled = !hasUnsavedChanges();
+  page.boardStatus.classList.toggle("is-unsaved", hasUnsavedChanges());
+  if (hasUnsavedChanges()) {
+    page.boardStatus.textContent = "Unsaved changes";
+  } else if (savedBoard && savedBoard.updatedBy) {
+    page.boardStatus.textContent = "Saved by " + savedBoard.updatedBy + "  ·  " + formatTime(savedBoard.updatedAt);
+  } else {
+    page.boardStatus.textContent = "";
   }
 }
 
-async function loadClipboard() {
-  const answer = await callApi("GET", "/api/clipboard");
-  const answerText = JSON.stringify(answer);
-  if (answerText === lastClipboardAnswer) return;
-  lastClipboardAnswer = answerText;
-
-  page.clipboardCount.textContent = answer.entries.length;
-  if (answer.entries.length === 0) {
-    page.clipboardList.replaceChildren(makeEmptyState("clipboard", "Nothing shared yet", "Texts you share appear here on every device."));
-    return;
+// Puts a board from the server into the text box, and keeps the cursor where it was.
+function showBoardText(board) {
+  const cursorStart = page.boardText.selectionStart;
+  const cursorEnd = page.boardText.selectionEnd;
+  page.boardText.value = board.text;
+  if (document.activeElement === page.boardText) {
+    page.boardText.setSelectionRange(cursorStart, cursorEnd);
   }
-  const items = answer.entries.map((entry) => {
-    const item = makeClipboardItem(entry);
-    item.dataset.entryId = entry.id;
-    return item;
+  savedBoard = board;
+  newerBoardFromOthers = null;
+  page.boardNotice.hidden = true;
+  fitBoardHeight();
+  showBoardStatus();
+}
+
+function showNewerBoardNotice(board) {
+  newerBoardFromOthers = board;
+  // The time goes in brackets: some languages write it as "07:25 p.m.", which ends with a dot.
+  page.boardNoticeText.textContent = (board.updatedBy || "Another device") + " saved a newer version ("
+    + formatTime(board.updatedAt) + "). Your unsaved text is kept.";
+  page.boardNotice.hidden = false;
+}
+
+async function loadBoard() {
+  const board = await callApi("GET", "/api/board");
+  const knownVersion = newerBoardFromOthers ? newerBoardFromOthers.version : (savedBoard ? savedBoard.version : -1);
+  if (board.version === knownVersion) return;
+  if (hasUnsavedChanges()) {
+    showNewerBoardNotice(board);
+  } else {
+    showBoardText(board);
+  }
+}
+
+async function saveBoard() {
+  if (!hasUnsavedChanges()) return;
+  page.saveBoardButton.disabled = true;
+  const response = await fetch("/api/board", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: page.boardText.value, baseVersion: savedBoard.version }),
   });
-  page.clipboardList.replaceChildren(...items);
-  addShowMoreLinks();
+  if (response.status === HTTP_UNAUTHORIZED) return openLoginPage();
+  const answer = await response.json();
+  if (response.status === HTTP_CONFLICT) {
+    // Save on top of the newer version next time; the user has now been told about it.
+    savedBoard = answer.board;
+    showNewerBoardNotice(answer.board);
+    showToast(answer.error, true);
+  } else if (!response.ok) {
+    showToast(answer.error || "The board could not be saved. Try again.", true);
+  } else {
+    showBoardText(answer);
+    showToast("Saved for every device");
+  }
+  showBoardStatus();
 }
 
-async function shareText() {
-  const text = page.clipboardInput.value;
-  if (!text.trim()) {
-    page.clipboardInput.focus();
-    return;
-  }
-  page.shareTextButton.disabled = true;
+function loadTheirVersion() {
+  if (newerBoardFromOthers) showBoardText(newerBoardFromOthers);
+}
+
+async function pasteIntoBoard() {
   try {
-    await callApi("POST", "/api/clipboard", { text: text });
-    page.clipboardInput.value = "";
-    showToast("Shared with every device");
-    await loadClipboard();
+    const pastedText = await navigator.clipboard.readText();
+    page.boardText.focus();
+    page.boardText.setRangeText(pastedText, page.boardText.selectionStart, page.boardText.selectionEnd, "end");
+    fitBoardHeight();
+    showBoardStatus();
   } catch (error) {
-    showToast(error.message, true);
-  } finally {
-    page.shareTextButton.disabled = false;
+    showToast("Could not read your clipboard. Press Ctrl+V in the board instead.", true);
   }
 }
 
-async function pasteFromClipboard() {
-  try {
-    page.clipboardInput.value = await navigator.clipboard.readText();
-    page.clipboardInput.focus();
-  } catch (error) {
-    showToast("Could not read your clipboard. Press Ctrl+V in the text box instead.", true);
-  }
-}
-
-async function deleteClipboardEntry(entryId) {
-  try {
-    await callApi("DELETE", "/api/clipboard/" + encodeURIComponent(entryId));
-    expandedEntryIds.delete(entryId);
-    await loadClipboard();
-  } catch (error) {
-    showToast(error.message, true);
-  }
+function setUpBoard() {
+  page.boardText.addEventListener("input", () => {
+    fitBoardHeight();
+    showBoardStatus();
+  });
+  page.boardText.addEventListener("keydown", (event) => {
+    const isSaveShortcut = event.ctrlKey && (event.key === "s" || event.key === "S" || event.key === "Enter");
+    if (!isSaveShortcut) return;
+    // Without preventDefault, Ctrl+S would open the browser's "save page" window.
+    event.preventDefault();
+    saveBoard();
+  });
+  page.saveBoardButton.addEventListener("click", saveBoard);
+  page.copyBoardButton.addEventListener("click", () => copyWithFeedback(page.boardText.value, page.copyBoardButton));
+  page.pasteButton.addEventListener("click", pasteIntoBoard);
+  page.loadTheirVersionButton.addEventListener("click", loadTheirVersion);
+  // Warn before closing the tab when the board has unsaved changes.
+  window.addEventListener("beforeunload", (event) => {
+    if (hasUnsavedChanges()) event.preventDefault();
+  });
 }
 
 // ----- Shared files -----
@@ -562,16 +579,11 @@ function setUpFileDropping() {
 // ----- Start -----
 
 function refreshLists() {
-  loadClipboard().catch(() => {});
+  loadBoard().catch(() => {});
   loadFiles().catch(() => {});
 }
 
 function setUpButtons() {
-  page.shareTextButton.addEventListener("click", shareText);
-  page.pasteButton.addEventListener("click", pasteFromClipboard);
-  page.clipboardInput.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && event.ctrlKey) shareText();
-  });
   page.fileInput.addEventListener("change", () => {
     uploadFiles(Array.from(page.fileInput.files));
     page.fileInput.value = "";
@@ -586,6 +598,7 @@ function setUpButtons() {
 
 async function start() {
   setUpButtons();
+  setUpBoard();
   setUpFileDropping();
   // The session tells if this is the owner window, which changes the file buttons.
   await loadSession().catch(() => {});

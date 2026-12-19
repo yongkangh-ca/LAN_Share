@@ -4,6 +4,22 @@ What changed, when, and why. Newest first.
 
 ---
 
+### 2026-12-19 19:25 · Turn the clipboard list into one shared board
+
+- **What:** The clipboard (a list of shared texts with a Share button) is now one shared text board.
+  - `app/board_store.py` (new) replaces `app/clipboard_store.py`: one text, saved in `data/board.json`,
+    with a version number; `PUT /api/board` refuses a save made from an old version (HTTP 409).
+  - `app/static/app.js`, `app/templates/index.html`, `app/static/style.css`: a large editable board
+    with Save (Ctrl+S), Copy and Paste; the status shows who saved last, or "Unsaved changes".
+    A newer version from another device never replaces unsaved typing; a notice offers to load it.
+  - QR code now scales to fill its box and is centered (`svg_inline(omitsize=True)` in `app/web_app.py`).
+  - `clipboard_history_limit` was removed from the settings.
+  - Tests: `tests/test_board_store.py` (new), board tests in `tests/test_web_app.py`.
+- **Why:** The user wanted one board, like a message board, with Save instead of Share; a list
+  of separate messages was more than they needed. The QR code sat in the top-left corner of its box
+  because the SVG had a fixed size. Old entries in `data/clipboard.json` are no longer shown
+  (the file is left on disk).
+
 ### 2026-12-19 19:13 · Share a clipboard and files on the local network
 
 - **What:** First version of LAN Share.

@@ -19,7 +19,7 @@ import webview
 
 import auth
 from background_server import BackgroundServer
-from clipboard_store import ClipboardStore
+from board_store import BoardStore
 from desktop_bridge import DesktopBridge
 from file_store import FileStore
 from network_addresses import is_port_in_use
@@ -107,10 +107,10 @@ def run_app() -> None:
         )
         return
 
-    clipboard_store = ClipboardStore(DATA_FOLDER / "clipboard.json", settings.clipboard_history_limit)
+    board_store = BoardStore(DATA_FOLDER / "board.json")
     file_store = FileStore(settings.uploads_folder)
     desktop_token = auth.create_desktop_token()
-    app = create_app(settings, clipboard_store, file_store, desktop_token)
+    app = create_app(settings, board_store, file_store, desktop_token)
 
     server = BackgroundServer(app, settings.port, settings.max_upload_size_mb * BYTES_PER_MEGABYTE)
     server.start()

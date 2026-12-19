@@ -13,8 +13,5 @@ port = 8765
 # The largest file that one upload may send, in megabytes (1024 MB = 1 GB).
 max_upload_size_mb = 4096
 
-# How many shared clipboard texts to keep. The oldest ones are removed first.
-clipboard_history_limit = 50
-
 # Where uploaded files are saved. A relative path starts at this project folder.
 uploads_folder = "data/uploads"

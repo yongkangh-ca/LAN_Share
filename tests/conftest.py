@@ -12,7 +12,7 @@ import pytest
 
 import auth
 import web_app
-from clipboard_store import ClipboardStore
+from board_store import BoardStore
 from file_store import FileStore
 from settings import Settings
 
@@ -35,14 +35,13 @@ def test_settings(tmp_path: Path) -> Settings:
         login_valid_minutes=TEST_LOGIN_VALID_MINUTES,
         port=8765,
         max_upload_size_mb=TEST_MAX_UPLOAD_SIZE_MB,
-        clipboard_history_limit=5,
         uploads_folder=tmp_path / "uploads",
     )
 
 
 @pytest.fixture
-def clipboard_store(tmp_path: Path) -> ClipboardStore:
-    return ClipboardStore(tmp_path / "clipboard.json", history_limit=5)
+def board_store(tmp_path: Path) -> BoardStore:
+    return BoardStore(tmp_path / "board.json")
 
 
 @pytest.fixture
@@ -51,10 +50,10 @@ def file_store(test_settings: Settings) -> FileStore:
 
 
 @pytest.fixture
-def flask_app(tmp_path, monkeypatch, test_settings, clipboard_store, file_store):
+def flask_app(tmp_path, monkeypatch, test_settings, board_store, file_store):
     # The app keeps its cookie signing key in DATA_FOLDER; use the temporary folder instead.
     monkeypatch.setattr(web_app, "DATA_FOLDER", tmp_path)
-    app = web_app.create_app(test_settings, clipboard_store, file_store, TEST_DESKTOP_TOKEN)
+    app = web_app.create_app(test_settings, board_store, file_store, TEST_DESKTOP_TOKEN)
     app.config["TESTING"] = True
     return app
 

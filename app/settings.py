@@ -11,13 +11,12 @@ from pathlib import Path
 
 PROJECT_FOLDER = Path(__file__).resolve().parent.parent
 CONFIG_PATH = PROJECT_FOLDER / "config.toml"
-# Files the app writes itself: the shared clipboard and the cookie signing key.
+# Files the app writes itself: the shared board and the cookie signing key.
 DATA_FOLDER = PROJECT_FOLDER / "data"
 
 DEFAULT_PORT = 8765
 DEFAULT_LOGIN_VALID_MINUTES = 15
 DEFAULT_MAX_UPLOAD_SIZE_MB = 4096
-DEFAULT_CLIPBOARD_HISTORY_LIMIT = 50
 DEFAULT_UPLOADS_FOLDER = "data/uploads"
 # The password in the shipped config.toml; main.py warns while it is still in use.
 SHIPPED_PASSWORD = "change-me"
@@ -29,7 +28,6 @@ class Settings:
     login_valid_minutes: float
     port: int
     max_upload_size_mb: int
-    clipboard_history_limit: int
     uploads_folder: Path
 
 
@@ -64,6 +62,5 @@ def load_settings() -> Settings:
         login_valid_minutes=login_valid_minutes,
         port=int(raw_config.get("port", DEFAULT_PORT)),
         max_upload_size_mb=int(raw_config.get("max_upload_size_mb", DEFAULT_MAX_UPLOAD_SIZE_MB)),
-        clipboard_history_limit=int(raw_config.get("clipboard_history_limit", DEFAULT_CLIPBOARD_HISTORY_LIMIT)),
         uploads_folder=uploads_folder.resolve(),
     )

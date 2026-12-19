@@ -16,7 +16,7 @@
   <form class="login-card" method="post" action="{{ url_for('check_login') }}">
     <img class="app-logo" src="{{ url_for('static', filename='favicon.png') }}" alt="">
     <h1>LAN Share</h1>
-    <p class="subtitle">Enter the password to open the shared clipboard and files.</p>
+    <p class="subtitle">Enter the password to open the shared board and files.</p>
     <input type="password" name="password" placeholder="Password" aria-label="Password" autofocus required autocomplete="current-password">
     {% if error_message %}
     <p class="login-error">{{ error_message }}</p>

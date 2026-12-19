@@ -16,6 +16,7 @@ HTTP_BAD_REQUEST = 400
 HTTP_UNAUTHORIZED = 401
 HTTP_FORBIDDEN = 403
 HTTP_NOT_FOUND = 404
+HTTP_CONFLICT = 409
 HTTP_TOO_LARGE = 413
 SECONDS_PER_MINUTE = 60
 BYTES_PER_MEGABYTE = 1024 * 1024
@@ -23,7 +24,7 @@ IPHONE_USER_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"
 # A device on the network, not this computer.
 OTHER_DEVICE_ENVIRONMENT = {"REMOTE_ADDR": "192.168.1.50"}
 
-PROTECTED_API_ADDRESSES = ["/api/session", "/api/share-info", "/api/clipboard", "/api/files"]
+PROTECTED_API_ADDRESSES = ["/api/session", "/api/share-info", "/api/board", "/api/files"]
 
 
 def upload(client, *files):
@@ -54,14 +55,14 @@ def test_wrong_password_is_refused(client):
     response = client.post("/login", data={"password": "wrong"})
     assert response.status_code == HTTP_UNAUTHORIZED
     assert b"Wrong password" in response.data
-    assert client.get("/api/clipboard").status_code == HTTP_UNAUTHORIZED
+    assert client.get("/api/board").status_code == HTTP_UNAUTHORIZED
 
 
 def test_right_password_opens_the_app(client):
     response = client.post("/login", data={"password": TEST_PASSWORD})
     assert response.status_code == HTTP_REDIRECT
     assert client.get("/").status_code == HTTP_OK
-    assert client.get("/api/clipboard").status_code == HTTP_OK
+    assert client.get("/api/board").status_code == HTTP_OK
 
 
 def test_password_login_reports_time_left(logged_in_client):
@@ -73,13 +74,13 @@ def test_password_login_reports_time_left(logged_in_client):
 def test_password_login_ends_after_the_set_minutes(logged_in_client, monkeypatch):
     real_time = auth.time.time()
     monkeypatch.setattr(auth.time, "time", lambda: real_time + TEST_LOGIN_VALID_MINUTES * SECONDS_PER_MINUTE + 5)
-    assert logged_in_client.get("/api/clipboard").status_code == HTTP_UNAUTHORIZED
+    assert logged_in_client.get("/api/board").status_code == HTTP_UNAUTHORIZED
     assert logged_in_client.get("/").status_code == HTTP_REDIRECT
 
 
 def test_log_out(logged_in_client):
     logged_in_client.post("/logout")
-    assert logged_in_client.get("/api/clipboard").status_code == HTTP_UNAUTHORIZED
+    assert logged_in_client.get("/api/board").status_code == HTTP_UNAUTHORIZED
 
 
 def test_desktop_login_with_token(owner_client):
@@ -92,13 +93,13 @@ def test_desktop_login_does_not_end_after_the_set_minutes(owner_client, monkeypa
     # Flask's own cookie age limit is not the short login time.
     one_day_later = auth.time.time() + 24 * 60 * SECONDS_PER_MINUTE
     monkeypatch.setattr(auth.time, "time", lambda: one_day_later)
-    assert owner_client.get("/api/clipboard").status_code == HTTP_OK
+    assert owner_client.get("/api/board").status_code == HTTP_OK
 
 
 def test_password_login_still_ends_a_day_later(logged_in_client, monkeypatch):
     one_day_later = auth.time.time() + 24 * 60 * SECONDS_PER_MINUTE
     monkeypatch.setattr(auth.time, "time", lambda: one_day_later)
-    assert logged_in_client.get("/api/clipboard").status_code == HTTP_UNAUTHORIZED
+    assert logged_in_client.get("/api/board").status_code == HTTP_UNAUTHORIZED
 
 
 def test_desktop_login_with_wrong_token_is_refused(client):
@@ -117,6 +118,9 @@ def test_share_info_has_qr_code(owner_client, monkeypatch):
     share_info = owner_client.get("/api/share-info").get_json()
     assert share_info["shareUrls"] == ["http://192.168.1.20:8765", "http://10.0.0.5:8765"]
     assert share_info["qrCodeSvg"].startswith("<svg")
+    # A viewBox (not a fixed width) lets the page scale the code to fill its box.
+    assert "viewBox" in share_info["qrCodeSvg"]
+    assert "width=" not in share_info["qrCodeSvg"]
 
 
 def test_share_info_without_network(owner_client, monkeypatch):
@@ -126,33 +130,54 @@ def test_share_info_without_network(owner_client, monkeypatch):
     assert share_info["qrCodeSvg"] == ""
 
 
-# ----- Clipboard -----
+# ----- Shared board -----
 
-def test_share_and_list_text(logged_in_client):
-    response = logged_in_client.post("/api/clipboard", json={"text": "hello"}, headers={"User-Agent": IPHONE_USER_AGENT})
+def save_board(client, text, base_version, **request_options):
+    return client.put("/api/board", json={"text": text, "baseVersion": base_version}, **request_options)
+
+
+def test_save_and_read_the_board(logged_in_client):
+    response = save_board(logged_in_client, "hello", 0, headers={"User-Agent": IPHONE_USER_AGENT})
     assert response.status_code == HTTP_OK
-    entries = logged_in_client.get("/api/clipboard").get_json()["entries"]
-    assert entries[0]["text"] == "hello"
-    assert entries[0]["senderName"] == "iPhone"
+    board = logged_in_client.get("/api/board").get_json()
+    assert board["text"] == "hello"
+    assert board["version"] == 1
+    assert board["updatedBy"] == "iPhone"
 
 
-def test_owner_text_is_from_this_computer(owner_client):
-    owner_client.post("/api/clipboard", json={"text": "from the desktop"})
-    entries = owner_client.get("/api/clipboard").get_json()["entries"]
-    assert entries[0]["senderName"] == "This computer"
+def test_owner_saves_as_this_computer(owner_client):
+    save_board(owner_client, "from the desktop", 0)
+    assert owner_client.get("/api/board").get_json()["updatedBy"] == "This computer"
 
 
-def test_empty_text_gets_a_clear_error(logged_in_client):
-    response = logged_in_client.post("/api/clipboard", json={"text": "  "})
-    assert response.status_code == HTTP_BAD_REQUEST
-    assert "empty" in response.get_json()["error"]
+def test_other_devices_see_the_saved_text(flask_app, logged_in_client, owner_client):
+    save_board(owner_client, "for everyone", 0)
+    phone = flask_app.test_client()
+    phone.post("/login", data={"password": TEST_PASSWORD})
+    assert phone.get("/api/board").get_json()["text"] == "for everyone"
 
 
-def test_delete_text(logged_in_client):
-    entry_id = logged_in_client.post("/api/clipboard", json={"text": "bye"}).get_json()["entry"]["id"]
-    assert logged_in_client.delete(f"/api/clipboard/{entry_id}").status_code == HTTP_OK
-    assert logged_in_client.get("/api/clipboard").get_json()["entries"] == []
-    assert logged_in_client.delete(f"/api/clipboard/{entry_id}").status_code == HTTP_NOT_FOUND
+def test_save_conflict_keeps_the_newer_text(logged_in_client):
+    save_board(logged_in_client, "first save", 0)
+    response = save_board(logged_in_client, "made from an old copy", 0)
+    assert response.status_code == HTTP_CONFLICT
+    answer = response.get_json()
+    assert "Save again" in answer["error"]
+    # The answer has the current board, so the page can save again on top of it.
+    assert answer["board"]["text"] == "first save"
+    assert answer["board"]["version"] == 1
+    assert save_board(logged_in_client, "made from an old copy", 1).status_code == HTTP_OK
+
+
+def test_save_without_version_is_refused(logged_in_client):
+    response = logged_in_client.put("/api/board", json={"text": "no version"})
+    assert response.status_code == HTTP_CONFLICT
+
+
+def test_clearing_the_board(logged_in_client):
+    save_board(logged_in_client, "something", 0)
+    assert save_board(logged_in_client, "", 1).status_code == HTTP_OK
+    assert logged_in_client.get("/api/board").get_json()["text"] == ""
 
 
 # ----- Files -----
@@ -188,9 +213,9 @@ def test_too_large_upload_is_refused(logged_in_client):
     assert "max_upload_size_mb" in response.get_json()["error"]
 
 
-@pytest.mark.parametrize("sneaky_path", ["..%2Fclipboard.json", "..%5Cclipboard.json", "../clipboard.json"])
+@pytest.mark.parametrize("sneaky_path", ["..%2Fboard.json", "..%5Cboard.json", "../board.json"])
 def test_download_cannot_leave_the_uploads_folder(logged_in_client, sneaky_path):
-    logged_in_client.post("/api/clipboard", json={"text": "private"})
+    save_board(logged_in_client, "private", 0)
     assert logged_in_client.get(f"/files/{sneaky_path}").status_code == HTTP_NOT_FOUND
 
 

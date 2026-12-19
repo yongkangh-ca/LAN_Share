@@ -1,7 +1,7 @@
 """
 Turns a browser's "User-Agent" text into a short device name, like "iPhone" or "Windows PC".
 
-web_app.py saves this name with each shared clipboard text, so people can
+web_app.py saves this name with each save of the shared board, so people can
 see which device shared it. The name is only a guess for display.
 """
 

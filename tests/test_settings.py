@@ -27,7 +27,6 @@ def test_all_settings_are_read(write_config, tmp_path):
         "login_valid_minutes = 30\n"
         "port = 9000\n"
         "max_upload_size_mb = 10\n"
-        "clipboard_history_limit = 7\n"
         'uploads_folder = "shared"\n'
     )
     loaded = settings.load_settings()
@@ -35,7 +34,6 @@ def test_all_settings_are_read(write_config, tmp_path):
     assert loaded.login_valid_minutes == 30
     assert loaded.port == 9000
     assert loaded.max_upload_size_mb == 10
-    assert loaded.clipboard_history_limit == 7
     assert loaded.uploads_folder == (tmp_path / "shared").resolve()
 
 
@@ -44,7 +42,6 @@ def test_missing_settings_use_defaults(write_config):
     loaded = settings.load_settings()
     assert loaded.login_valid_minutes == settings.DEFAULT_LOGIN_VALID_MINUTES
     assert loaded.port == settings.DEFAULT_PORT
-    assert loaded.clipboard_history_limit == settings.DEFAULT_CLIPBOARD_HISTORY_LIMIT
 
 
 def test_absolute_uploads_folder_is_kept(write_config, tmp_path):

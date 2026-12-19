@@ -24,6 +24,8 @@
   --success-soft: rgba(22, 163, 74, 0.12);
   --danger: #dc2626;
   --danger-soft: rgba(220, 38, 38, 0.09);
+  --warning: #c2410c;
+  --warning-soft: rgba(234, 88, 12, 0.10);
   --shadow-small: 0 1px 2px rgba(16, 24, 40, 0.05);
   --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 16px rgba(16, 24, 40, 0.05);
   --shadow-floating: 0 10px 40px rgba(16, 24, 40, 0.18);
@@ -53,6 +55,8 @@
     --success-soft: rgba(52, 209, 122, 0.13);
     --danger: #ff6b6b;
     --danger-soft: rgba(255, 107, 107, 0.12);
+    --warning: #fb923c;
+    --warning-soft: rgba(251, 146, 60, 0.13);
     --shadow-small: none;
     --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.02) inset;
     --shadow-floating: 0 12px 40px rgba(0, 0, 0, 0.55);
@@ -395,7 +399,7 @@ textarea:focus, input[type="password"]:focus {
   .connect-actions { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
 }
 
-/* ----- Clipboard ----- */
+/* ----- Shared board ----- */
 
 .composer {
   border: 1px solid var(--border);
@@ -412,12 +416,52 @@ textarea:focus, input[type="password"]:focus {
 
 .composer textarea {
   display: block;
-  min-height: 92px;
-  max-height: 260px;
-  padding: 12px 14px 4px;
+  padding: 14px 16px 6px;
   border: none;
   background: transparent;
-  resize: vertical;
+  resize: none;
+}
+
+/* app.js grows the board with its text, between these two heights. */
+.board-text {
+  min-height: 280px;
+  max-height: 65vh;
+  font-size: 14.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.board-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+/* An orange dot while the board has changes that are not saved yet. */
+.board-status.is-unsaved { color: var(--warning); font-weight: 600; }
+.board-status.is-unsaved::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.board-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 6px 10px 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-small);
+  background: var(--warning-soft);
+  color: var(--text);
+  font-size: 13px;
 }
 
 .composer textarea:focus { box-shadow: none; background: transparent; }
@@ -447,48 +491,6 @@ kbd {
   margin: 16px 0 0;
   padding: 0;
   list-style: none;
-}
-
-.clip-item {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-medium);
-  background: var(--surface);
-  transition: border-color 0.15s;
-  animation: appear 0.2s ease-out;
-}
-
-.clip-item:hover { border-color: var(--border-strong); }
-
-.clip-text {
-  position: relative;
-  max-height: 140px;
-  overflow: hidden;
-  margin: 0;
-  padding: 12px 14px 0;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  line-height: 1.55;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.clip-item.is-long:not(.is-expanded) .clip-text::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 48px;
-  background: linear-gradient(transparent, var(--surface));
-}
-
-.clip-item.is-expanded .clip-text { max-height: none; }
-
-.clip-footer {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 6px 6px 14px;
 }
 
 .item-meta {

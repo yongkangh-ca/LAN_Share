@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  The main page: the shared clipboard on one side and the shared files on the other.
+  The main page: the shared board (one text everyone edits) on one side and the shared files on the other.
   In the desktop window on the sharing computer, a "connect a device" card with
   the address and a QR code is shown on top.
   static/icons.js draws the icons; static/app.js fills the lists from the API
@@ -52,19 +52,24 @@
       <section class="card">
         <div class="card-header">
           <span class="header-icon" data-icon="clipboard"></span>
-          <h2>Clipboard</h2>
-          <span id="clipboard-count" class="count-badge">0</span>
+          <h2>Board</h2>
+          <span id="board-status" class="board-status"></span>
         </div>
         <div class="card-body">
           <div class="composer">
-            <textarea id="clipboard-input" rows="3" placeholder="Type or paste text to share with every device..."></textarea>
+            <textarea id="board-text" class="board-text" spellcheck="false"
+              placeholder="Write or paste anything here. Every device sees the same board."></textarea>
+            <div id="board-notice" class="board-notice" hidden>
+              <span id="board-notice-text"></span>
+              <button id="load-their-version-button" class="text-link">Load their version</button>
+            </div>
             <div class="composer-footer">
-              <span class="shortcut-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to share</span>
+              <span class="shortcut-hint"><kbd>Ctrl</kbd> + <kbd>S</kbd> to save</span>
               <button id="paste-button" class="button ghost" data-icon="paste" hidden>Paste</button>
-              <button id="share-text-button" class="button primary" data-icon="send">Share</button>
+              <button id="copy-board-button" class="button ghost" data-icon="copy">Copy</button>
+              <button id="save-board-button" class="button primary" data-icon="save" disabled>Save</button>
             </div>
           </div>
-          <ul id="clipboard-list" class="item-list"></ul>
         </div>
       </section>
 
