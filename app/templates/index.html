@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<!--
+  The main page: the shared clipboard on one side and the shared files on the other.
+  In the desktop window on the sharing computer, a "connect a device" card with
+  the address and a QR code is shown on top.
+  static/icons.js draws the icons; static/app.js fills the lists from the API
+  in web_app.py and keeps them up to date.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LAN Share</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <img class="app-logo" src="{{ url_for('static', filename='favicon.png') }}" alt="">
+      <h1>LAN Share</h1>
+    </div>
+    <span class="status-pill">Sharing</span>
+    <div class="header-actions">
+      <span id="login-timer" class="login-timer" hidden></span>
+      <form id="logout-form" method="post" action="{{ url_for('log_out') }}" hidden>
+        <button type="submit" class="button ghost" data-icon="logOut">Log out</button>
+      </form>
+    </div>
+  </header>
+
+  <main class="page">
+    <section id="connect-card" class="card connect-card" hidden>
+      <div id="qr-code" class="qr-code" aria-label="QR code of the share address"></div>
+      <div class="connect-text">
+        <h2>Open on another device</h2>
+        <p class="hint">Scan the code with a phone, or type this address in a browser on the same Wi-Fi.
+          Other devices need the password from the settings.</p>
+        <div class="share-address">
+          <code id="share-url"></code>
+          <button id="copy-share-url-button" class="icon-button" title="Copy address" data-icon="copy"></button>
+        </div>
+        <p id="other-addresses" class="other-addresses"></p>
+      </div>
+      <div class="connect-actions">
+        <button id="open-folder-button" class="button" data-icon="folder">Open uploads folder</button>
+        <button id="open-settings-button" class="button" data-icon="settings">Edit settings</button>
+      </div>
+    </section>
+
+    <div class="columns">
+      <section class="card">
+        <div class="card-header">
+          <span class="header-icon" data-icon="clipboard"></span>
+          <h2>Clipboard</h2>
+          <span id="clipboard-count" class="count-badge">0</span>
+        </div>
+        <div class="card-body">
+          <div class="composer">
+            <textarea id="clipboard-input" rows="3" placeholder="Type or paste text to share with every device..."></textarea>
+            <div class="composer-footer">
+              <span class="shortcut-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to share</span>
+              <button id="paste-button" class="button ghost" data-icon="paste" hidden>Paste</button>
+              <button id="share-text-button" class="button primary" data-icon="send">Share</button>
+            </div>
+          </div>
+          <ul id="clipboard-list" class="item-list"></ul>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <span class="header-icon" data-icon="files"></span>
+          <h2>Files</h2>
+          <span id="file-count" class="count-badge">0</span>
+          <span id="files-total-size" class="header-note"></span>
+        </div>
+        <div class="card-body">
+          <label class="drop-zone">
+            <input id="file-input" type="file" multiple hidden>
+            <span class="drop-icon" data-icon="upload"></span>
+            <span><strong>Click to choose files</strong> or drop them here</span>
+            <span class="limit-note">Every device on the network can download them</span>
+          </label>
+          <div id="upload-list" class="upload-list"></div>
+          <ul id="file-list" class="item-list"></ul>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="drop-overlay" class="drop-overlay" hidden>
+    <div class="drop-overlay-box"><span data-icon="upload"></span>Drop to share with every device</div>
+  </div>
+  <div id="toast-area" class="toast-area" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='icons.js') }}"></script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

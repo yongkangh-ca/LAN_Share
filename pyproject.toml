@@ -1,0 +1,39 @@
+# Project settings and dependencies for LAN Share.
+#
+# uv reads this file. "setup.bat" runs "uv sync", which creates the ".venv"
+# folder in this project and installs the packages listed below into it.
+# The exact versions that were installed are saved in "uv.lock".
+# The app's own settings (password, port, login time) are in "config.toml".
+
+[project]
+name = "lan-share"
+version = "1.0.0"
+description = "A small web server that shares a clipboard and files between devices on the same network."
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    # The web framework: pages, forms, login cookies and file downloads.
+    "flask>=3.1",
+    # A web server that is ready for real use on Windows (Flask's own one is for development).
+    "waitress>=3.0",
+    # Shows the user interface in a real Windows window (uses Edge WebView2).
+    "pywebview>=5.3",
+    # Draws the QR code that phones scan to open the share address.
+    "segno>=1.6",
+]
+
+[tool.uv]
+# This is an app, not a library, so uv should not try to build or install it.
+package = false
+
+[dependency-groups]
+# Only needed to work on the app: "uv run pytest" runs the tests in tests/.
+dev = [
+    "pytest>=8.3",
+]
+
+[tool.pytest.ini_options]
+# The app's files import each other by name (for example "import auth"),
+# because main.py is run directly. Tests need the same import path.
+pythonpath = ["app"]
+testpaths = ["tests"]

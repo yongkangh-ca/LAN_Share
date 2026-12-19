@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!--
+  The password page. web_app.py shows it when a device is not logged in
+  (or its login is older than login_valid_minutes in config.toml).
+  The desktop window on the sharing computer never sees it: it logs in by itself.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LAN Share - Log in</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="login-page">
+  <form class="login-card" method="post" action="{{ url_for('check_login') }}">
+    <img class="app-logo" src="{{ url_for('static', filename='favicon.png') }}" alt="">
+    <h1>LAN Share</h1>
+    <p class="subtitle">Enter the password to open the shared clipboard and files.</p>
+    <input type="password" name="password" placeholder="Password" aria-label="Password" autofocus required autocomplete="current-password">
+    {% if error_message %}
+    <p class="login-error">{{ error_message }}</p>
+    {% endif %}
+    <button class="button primary" type="submit">Log in</button>
+  </form>
+</body>
+</html>

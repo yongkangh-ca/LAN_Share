@@ -1,0 +1,20 @@
+# Settings for LAN Share. setup.bat copies this file to config.toml; edit config.toml, not this file.
+# Close and open LAN Share again after a change.
+
+# Every device must type this password to log in. Change it before you share the app.
+password = "change-me"
+
+# After a device logs in, it does not need the password again for this many minutes.
+login_valid_minutes = 15
+
+# The network port. Other devices open http://<this computer's IP>:<port>
+port = 8765
+
+# The largest file that one upload may send, in megabytes (1024 MB = 1 GB).
+max_upload_size_mb = 4096
+
+# How many shared clipboard texts to keep. The oldest ones are removed first.
+clipboard_history_limit = 50
+
+# Where uploaded files are saved. A relative path starts at this project folder.
+uploads_folder = "data/uploads"

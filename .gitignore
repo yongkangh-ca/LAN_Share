@@ -1,0 +1,9 @@
+# Created by setup.bat; rebuilt from pyproject.toml and uv.lock.
+.venv/
+.python/
+__pycache__/
+# Shared clipboard, uploaded files and the login cookie key: private to this computer.
+data/
+.pytest_cache/
+# Your own settings with your password; config.example.toml is the shared template.
+config.toml
