@@ -287,7 +287,8 @@ textarea:focus, input[type="password"]:focus {
 /* Phones: drop the extras that do not fit or do not apply (no keyboard shortcut on a phone). */
 @media (max-width: 520px) {
   .status-pill { display: none; }
-  .composer-footer .shortcut-hint { visibility: hidden; }
+  .composer-footer { justify-content: flex-end; }
+  .composer-footer .shortcut-hint { display: none; }
   .timer-label { display: none; }
   .app-header { gap: 8px; }
   .header-actions .button { padding: 0 10px; }
@@ -562,7 +563,7 @@ kbd {
 
 .upload-item .upload-line { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
 .upload-item .upload-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
-.upload-item .upload-percent { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.upload-item .upload-percent { flex: none; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 
 .progress-track {
   height: 4px;
@@ -607,6 +608,9 @@ kbd {
 
 .file-name {
   display: block;
+  /* A button is as wide as its text, even with "display: block". Without this
+     limit, a long name pushes the buttons off a phone screen. */
+  max-width: 100%;
   overflow: hidden;
   padding: 0;
   border: none;
@@ -686,14 +690,15 @@ kbd {
 
 .toast-area {
   position: fixed;
-  left: 50%;
+  /* The full screen width: with "left: 50%", messages would get only half of it. */
+  left: 0;
+  right: 0;
   bottom: 24px;
   z-index: 60;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  transform: translateX(-50%);
   pointer-events: none;
 }
 
@@ -709,6 +714,8 @@ kbd {
   box-shadow: var(--shadow-floating);
   font-size: 13px;
   font-weight: 500;
+  /* Long file names have no spaces, so they may break anywhere. */
+  overflow-wrap: anywhere;
   animation: toast-in 0.2s ease-out;
 }
 

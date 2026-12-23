@@ -4,6 +4,16 @@ What changed, when, and why. Newest first.
 
 ---
 
+### 2026-12-22 20:59 · Keep long file names on the phone screen
+
+- **What:** Layout fixes in `app/static/style.css`: a long file name now ends in "...", messages may
+  use the full screen width and break long names, and the board's Save button stays inside its box.
+  New `tests/test_phone_layout.py` opens the real page in headless Microsoft Edge at phone width and
+  measures it (skipped when Edge is not installed).
+- **Why:** The user saw a broken page on the phone after uploading a file with a long name. The name
+  is a button, and a button is as wide as its text, so it pushed the page to over 1300 pixels wide.
+  The Save button problem was found in the screenshot of the fix.
+
 ### 2026-12-19 19:25 · Turn the clipboard list into one shared board
 
 - **What:** The clipboard (a list of shared texts with a Share button) is now one shared text board.
