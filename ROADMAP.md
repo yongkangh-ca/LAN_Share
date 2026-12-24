@@ -4,6 +4,19 @@ What changed, when, and why. Newest first.
 
 ---
 
+### 2026-12-24 18:59 · Get the project ready to be public
+
+- **What:**
+  - `LICENSE` (new): MIT.
+  - `app/settings.py` refuses to start with the example password from `config.example.toml`.
+  - `.gitattributes` (new) gives `.bat` and `.ps1` files Windows line ends, also in GitHub's ZIP download.
+  - `README.md` has two pictures and a Security section. `tools/take_screenshots.py` (new) takes the
+    pictures with example data; it shares `tools/edge_browser.py` with the phone layout test.
+  - `run_app.py` (new) starts LAN Share from a code editor, with the Python in `.venv`.
+- **Why:** The user wants to publish the project. Everyone can read the example password, so using it
+  is not safe. Left out on purpose: encryption (HTTPS) and locking after many wrong passwords;
+  the README says so. `run_app.py` is there because the user wanted to start the app with a right-click.
+
 ### 2026-12-22 20:59 · Keep long file names on the phone screen
 
 - **What:** Layout fixes in `app/static/style.css`: a long file name now ends in "...", messages may

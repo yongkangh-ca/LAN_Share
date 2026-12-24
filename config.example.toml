@@ -1,7 +1,8 @@
 # Settings for LAN Share. setup.bat copies this file to config.toml; edit config.toml, not this file.
 # Close and open LAN Share again after a change.
 
-# Every device must type this password to log in. Change it before you share the app.
+# Every device must type this password to log in. LAN Share does not start until you change it.
+# Use a long one: a short password can be guessed.
 password = "change-me"
 
 # After a device logs in, it does not need the password again for this many minutes.

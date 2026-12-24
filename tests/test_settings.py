@@ -7,6 +7,8 @@ import pytest
 
 import settings
 
+TEMPLATE_PATH = settings.PROJECT_FOLDER / "config.example.toml"
+
 
 @pytest.fixture
 def write_config(tmp_path, monkeypatch):
@@ -70,9 +72,18 @@ def test_missing_config_file_stops_with_a_clear_message(tmp_path, monkeypatch):
     assert "Cannot find" in str(stop_reason.value)
 
 
-def test_config_template_is_valid(monkeypatch):
-    """setup.bat copies config.example.toml to config.toml, so the template must always load."""
-    monkeypatch.setattr(settings, "CONFIG_PATH", settings.PROJECT_FOLDER / "config.example.toml")
+def test_config_template_needs_a_new_password(monkeypatch):
+    """Everyone can read the password in config.example.toml, so the app must not start with it."""
+    monkeypatch.setattr(settings, "CONFIG_PATH", TEMPLATE_PATH)
+    with pytest.raises(SystemExit) as stop_reason:
+        settings.load_settings()
+    assert "Choose your own password" in str(stop_reason.value)
+
+
+def test_config_template_works_with_a_new_password(write_config):
+    """setup.bat copies config.example.toml to config.toml, so the rest of it must be valid."""
+    template_text = TEMPLATE_PATH.read_text(encoding="utf-8")
+    write_config(template_text.replace(settings.SHIPPED_PASSWORD, "my-own-password"))
     loaded = settings.load_settings()
-    assert loaded.password == settings.SHIPPED_PASSWORD
+    assert loaded.password == "my-own-password"
     assert loaded.login_valid_minutes == settings.DEFAULT_LOGIN_VALID_MINUTES

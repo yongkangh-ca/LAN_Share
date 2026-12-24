@@ -12,20 +12,17 @@ The test is skipped on a computer without Edge.
 
 import html
 import json
-import os
 import re
-import subprocess
 import threading
-from pathlib import Path
 
 import pytest
 from flask import session
 from waitress.server import create_server
 
 import auth
+from edge_browser import find_edge, run_hidden_edge
 
 PHONE_WIDTH_PIXELS = 375
-EDGE_TIMEOUT_SECONDS = 60
 # How long the page may run before Edge prints it.
 PAGE_TIME_MILLISECONDS = 8000
 
@@ -75,28 +72,6 @@ const waitForFileRow = setInterval(() => {
 </script>"""
 
 
-def find_edge() -> Path | None:
-    for variable_name in ("ProgramFiles(x86)", "ProgramFiles"):
-        edge_path = Path(os.environ.get(variable_name, "")) / "Microsoft/Edge/Application/msedge.exe"
-        if edge_path.is_file():
-            return edge_path
-    return None
-
-
-def open_in_edge(url: str, profile_folder: Path) -> str:
-    """Opens the address in a hidden Edge and returns the page's final HTML."""
-    result = subprocess.run(
-        [
-            str(find_edge()), "--headless=new", "--disable-gpu", "--no-first-run",
-            f"--user-data-dir={profile_folder}",
-            f"--virtual-time-budget={PAGE_TIME_MILLISECONDS}",
-            "--dump-dom", url,
-        ],
-        capture_output=True, timeout=EDGE_TIMEOUT_SECONDS,
-    )
-    return result.stdout.decode("utf-8", errors="replace")
-
-
 @pytest.fixture
 def measure_phone_page(flask_app, file_store, tmp_path):
     """Returns a function that shares a file with this name and measures the phone page."""
@@ -116,7 +91,9 @@ def measure_phone_page(flask_app, file_store, tmp_path):
         nonlocal shared_name
         shared_name = file_name
         (file_store.uploads_folder / file_name).write_bytes(b"not a real picture")
-        final_html = open_in_edge(f"http://127.0.0.1:{server.effective_port}/measure-phone", tmp_path / "edge")
+        measuring_url = f"http://127.0.0.1:{server.effective_port}/measure-phone"
+        # "--dump-dom" makes Edge print the finished page.
+        final_html = run_hidden_edge(measuring_url, tmp_path / "edge", PAGE_TIME_MILLISECONDS, ["--dump-dom"])
         report = re.search(r'<pre id="report">(.+?)</pre>', final_html, re.DOTALL)
         assert report, "The page did not finish. Edge returned:\n" + final_html[:2000]
         return json.loads(html.unescape(report.group(1)))

@@ -1,0 +1,4 @@
+# Windows needs CRLF line ends in these files. This also covers the ZIP that
+# GitHub makes: without it, setup.bat from the ZIP could fail.
+*.bat text eol=crlf
+*.ps1 text eol=crlf

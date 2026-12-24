@@ -2,13 +2,19 @@
 
 Share a text board and files between devices on the same network (phones, laptops, tablets).
 This computer opens a LAN Share window; other devices only need a web browser.
+It runs on Windows 10 and 11.
+
+![The LAN Share window: the address with a QR code, the shared board and the shared files](docs/desktop-window.png)
+
+<img src="docs/phone-page.png" alt="The same board and files on a phone" width="360">
 
 ## Start
 
 1. Double-click `setup.bat` once. It installs Python and the packages into `.venv\` in this folder,
    makes `config.toml` from `config.example.toml`, and puts a **LAN Share** shortcut on the Desktop.
-2. Open `config.toml` and change `password`. (`config.toml` is not in Git, so your password stays on this computer.)
+2. Open `config.toml` and change `password`. LAN Share does not start with the example password. (`config.toml` is not in Git, so your password stays on this computer.)
 3. Double-click the Desktop shortcut (or `start.bat`). The LAN Share window opens.
+   In a code editor, you can also right-click `run_app.py` and run it.
 4. The first time, Windows Firewall asks if Python may use the network. Allow it for **private networks**.
 
 Close the window to stop sharing.
@@ -37,6 +43,13 @@ Close the window to stop sharing.
 
 Close and open LAN Share again after a change.
 
+## Security
+
+- The connection is plain HTTP, so it is not encrypted. Use LAN Share only on a network you trust
+  (home or office), and never open its port to the internet.
+- Use a long password. A wrong password only waits one second; nothing locks after many tries.
+- Everyone who logs in can read, change and delete everything that is shared.
+
 ## Tests
 
 Run the tests with `uv run pytest` (or `.venv\Scripts\python.exe -m pytest`).
@@ -44,6 +57,7 @@ They use temporary folders, so they never touch `data/` or `config.toml`.
 
 ## Files
 
+- `run_app.py` - starts LAN Share from a code editor, with the Python in `.venv`.
 - `app/main.py` - starts the server in the background and opens the desktop window.
 - `app/background_server.py` - runs the web server (waitress) in a background thread.
 - `app/web_app.py` - pages and API.
@@ -58,5 +72,9 @@ They use temporary folders, so they never touch `data/` or `config.toml`.
 - `scripts/create-shortcut.ps1` - makes the Desktop shortcut again, for example after moving this folder.
 - `data/` - the shared board (`board.json`), uploaded files, the key that signs login cookies, and `lan_share.log`
   (errors are written there, because the app has no console window).
+- `tools/take_screenshots.py` - takes the pictures in `docs/` again, with example data:
+  `.venv\Scripts\python.exe tools\take_screenshots.py`. `tools/edge_browser.py` helps it and the phone test.
 
-Note: the connection is plain HTTP. Use it only on a network you trust (home or office).
+## License
+
+[MIT](LICENSE)

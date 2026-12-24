@@ -10,6 +10,7 @@ name = "lan-share"
 version = "1.0.0"
 description = "A small web server that shares a clipboard and files between devices on the same network."
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.12,<3.14"
 dependencies = [
     # The web framework: pages, forms, login cookies and file downloads.
@@ -35,5 +36,6 @@ dev = [
 [tool.pytest.ini_options]
 # The app's files import each other by name (for example "import auth"),
 # because main.py is run directly. Tests need the same import path.
-pythonpath = ["app"]
+# "." is the project folder, for run_app.py; "tools" has the hidden Edge helper.
+pythonpath = ["app", "tools", "."]
 testpaths = ["tests"]
